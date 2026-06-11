@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peak Flow IoT Monitor - THE PERFECT BEACH WITH SEAFOAM</title>
+    <style>
+        /* รีเซ็ตและตั้งค่าพื้นฐาน */
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            letter-spacing: 0.5px;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100vh;
+            background-color: #dfc49f; 
+            color: #2b3a4a; 
+            overflow: hidden;
+        }
+        
+        /* ------------------ 🏖️ [CANVAS] BACKGROUND ------------------ */
+        #waveCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: 1; 
+            pointer-events: none; 
+        }
+
+        /* ------------------ UI LAYOUT ------------------ */
+        .main-ui-wrapper {
+            position: relative;
+            z-index: 10; 
+            width: 100%;
+            height: 100vh;
+            background: transparent;
+        }
+
+        #homeScreen, #dashboardScreen, #historyScreen {
+            display: none;
+            width: 100%;
+            box-sizing: border-box;
+            height: 100vh;
+            overflow-y: auto;
+            background: transparent; 
+        }
+
+        /* หน้าต่างกระจกโปร่งแสง Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            background-color: rgba(43, 58, 74, 0.25);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none; 
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            padding: 20px;
+            opacity: 0;
+            transition: opacity 0.4s ease-out;
+        }
+        .modal-overlay.active { display: flex; opacity: 1; }
+
+        .card-container {
+            background-color: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 50px 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(90, 70, 50, 0.2);
+            width: 100%;
+            max-width: 440px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            transform: scale(0.9) translateY(10px);
+            transition: transform 0.4s ease-out;
+        }
+        .modal-overlay.active .card-container { transform: scale(1) translateY(0); }
+
+        h2 { 
+            color: #2b3a4a; 
+            margin-top: 0; 
+            font-weight: 600;
+            font-size: 24px;
+            margin-bottom: 30px;
+            letter-spacing: 2px;
+        }
+        
+        .form-group { margin-bottom: 25px; text-align: left; }
+        .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        label { font-size: 11px; font-weight: 600; color: #6e7f91; text-transform: uppercase; letter-spacing: 1.5px; }
+        .slider-value { font-size: 13px; font-weight: 600; color: #0088cc; background-color: rgba(0, 136, 204, 0.1); padding: 4px 12px; border-radius: 4px; }
+
+        input[type="email"], input[type="text"], select {
+            width: 100%;
+            padding: 14px 16px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(0, 0, 0, 0.12);
+            border-radius: 6px;
+            font-size: 15px;
+            color: #2b3a4a;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        input[type="email"]:focus, input[type="text"]:focus, select:focus { 
+            border-color: #0088cc; 
+            box-shadow: 0 0 8px rgba(0, 136, 204, 0.2);
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            margin: 15px 0;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(0, 0, 0, 0.08);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0088cc;
+            cursor: pointer;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            letter-spacing: 1px;
+            transition: all 0.2s ease;
+        }
+        .btn-white { background-color: #2b3a4a; color: #ffffff; }
+        .btn-white:hover { background-color: #0088cc; box-shadow: 0 5px 15px rgba(0, 136, 204, 0.3); }
+        .btn-dark { background-color: rgba(255, 255, 255, 0.7); color: #2b3a4a; border: 1px solid rgba(0, 0, 0, 0.08); }
+        .btn-dark:hover { background-color: #2b3a4a; color: #ffffff; }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(0, 0, 0, 0.05);
+            border-top: 3px solid #0088cc;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 25px;
+        }
+
+        /* ------------------ HOME SCREEN ------------------ */
+        #homeScreen { display: block; height: 100vh; position: relative; } 
+        
+        .top-right-menu {
+            position: fixed;
+            top: 30px;
+            right: 40px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            z-index: 100;
+        }
+        .user-badge-style {
+            color: #2b3a4a; font-size: 13px; font-weight: 600; 
+            background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(5px);
+            padding: 8px 18px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .history-trigger-btn {
+            background-color: rgba(255, 255, 255, 0.6); backdrop-filter: blur(5px);
+            color: #2b3a4a; padding: 8px 18px; border-radius: 4px; font-size: 13px; font-weight: 600;
+            transition: all 0.2s ease; border: 1px solid rgba(0, 0, 0, 0.08); cursor: pointer;
+        }
+        .history-trigger-btn:hover { background-color: #2b3a4a; color: #ffffff; }
+
+        .welcome-full-section {
+            width: 100%; height: 100vh;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+        }
+        .welcome-text {
+            font-size: 48px; font-weight: 400; color: #2b3a4a; letter-spacing: 2px;
+            text-shadow: 0 2px 12px rgba(255, 255, 255, 0.6);
+            animation: textFadeInUp 1.2s forwards ease-out;
+        }
+        
+        .start-btn-container { margin-top: 40px; animation: textFadeInUp 1.2s forwards ease-out; animation-delay: 0.4s; }
+        .btn-start-custom {
+            background-color: rgba(255, 255, 255, 0.75); backdrop-filter: blur(10px);
+            color: #2b3a4a; padding: 14px 45px; font-size: 14px; font-weight: 600;
+            border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.08); cursor: pointer; transition: all 0.3s ease;
+        }
+        .btn-start-custom:hover { background-color: #2b3a4a; color: #ffffff; box-shadow: 0 10px 20px rgba(0,0,0,0.12); transform: translateY(-2px); }
+
+        /* ------------------ DASHBOARD SCREEN ------------------ */
+        #dashboardScreen { padding: 120px 20px 60px 20px; opacity: 0; transition: opacity 0.5s ease-in-out; }
+        #dashboardScreen.fade-in-page { opacity: 1; }
+        .dashboard-container { width: 100%; max-width: 760px; margin: 0 auto; }
+
+        .home-main-card {
+            background-color: rgba(255, 255, 255, 0.7); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            color: #2b3a4a; border-radius: 12px; padding: 50px 40px; text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.6); margin-bottom: 30px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.04);
+        }
+
+        /* UI Core Module */
+        .jarvis-ai-container { width: 160px; height: 160px; margin: 0 auto 25px auto; position: relative; display: flex; justify-content: center; align-items: center; }
+        .jarvis-outer-ring {
+            position: absolute; width: 100%; height: 100%; border: 2px dashed #0088cc;
+            border-radius: 35% 65% 70% 30% / 50% 30% 70% 50%; animation: jarvisBlueMode 12s linear infinite, jarvisRotate 15s linear infinite; opacity: 0.7;
+        }
+        .jarvis-mid-ring { position: absolute; width: 75%; height: 75%; border: 3px dotted #33aacc; border-radius: 50%; animation: jarvisRotateReverse 8s linear infinite; opacity: 0.8; }
+        .jarvis-center-core {
+            position: absolute; width: 40%; height: 40%; background: radial-gradient(circle, #ffffff 0%, #0088cc 70%, rgba(0,0,0,0) 100%);
+            border-radius: 50%; box-shadow: 0 0 20px rgba(0, 136, 204, 0.4); animation: jarvisPulse 2.5s ease-in-out infinite alternate;
+        }
+
+        .monitor-label { font-size: 11px; color: #6e7f91; letter-spacing: 3px; font-weight: 600; }
+        .realtime-val { font-size: 90px; font-weight: 200; margin: 10px 0; color: #2b3a4a; font-family: 'Courier New', Courier, monospace; }
+        .unit-text { font-size: 14px; color: #6e7f91; margin-bottom: 25px; letter-spacing: 1.5px; }
+
+        .connection-section {
+            background-color: rgba(255, 255, 255, 0.7); backdrop-filter: blur(15px);
+            border-radius: 12px; padding: 40px; border: 1px solid rgba(255, 255, 255, 0.6); box-shadow: 0 10px 30px rgba(0,0,0,0.04);
+        }
+        .connection-header { text-align: left; margin-bottom: 25px; border-bottom: 1px solid rgba(0, 0, 0, 0.05); padding-bottom: 15px; color: #2b3a4a; font-size: 14px; letter-spacing: 1.5px; font-weight: 600; }
+        .status-message { text-align: center; margin-top: 20px; font-size: 13px; color: #6e7f91; }
+
+        /* ------------------ HISTORY SCREEN ------------------ */
+        #historyScreen { padding: 60px 20px; justify-content: flex-start; align-items: center; opacity: 0; transition: opacity 0.5s ease-in-out; }
+        #historyScreen.fade-in-page { opacity: 1; }
+        .history-container {
+            width: 100%; max-width: 900px; background-color: rgba(255, 255, 255, 0.75); backdrop-filter: blur(15px);
+            border-radius: 12px; padding: 45px; border: 1px solid rgba(255, 255, 255, 0.6); margin: 40px auto; box-shadow: 0 15px 40px rgba(0,0,0,0.04);
+        }
+        .history-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0, 0, 0, 0.05); padding-bottom: 20px; margin-bottom: 30px; }
+        .table-wrapper { width: 100%; border: 1px solid rgba(0, 0, 0, 0.05); border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.5); }
+        table { width: 100%; border-collapse: collapse; text-align: center; }
+        th, td { padding: 18px; border-bottom: 1px solid rgba(0, 0, 0, 0.04); font-size: 14px;}
+        th { background-color: rgba(0, 0, 0, 0.01); color: #6e7f91; font-weight: 600; font-size: 12px; letter-spacing: 1.5px;}
+        td { color: #2b3a4a; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes textFadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes jarvisRotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes jarvisRotateReverse { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
+        @keyframes jarvisBlueMode { 0% { border-color: #0088cc; } 50% { border-color: #33aacc; } 100% { border-color: #0088cc; } }
+        @keyframes jarvisPulse {
+            0% { transform: scale(0.95); opacity: 0.8; box-shadow: 0 0 10px rgba(0, 136, 204, 0.2); }
+            100% { transform: scale(1.05); opacity: 1; box-shadow: 0 0 20px rgba(0, 136, 204, 0.5); }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="waveCanvas"></canvas>
+
+    <div class="main-ui-wrapper">
+        <div id="loginModal" class="modal-overlay">
+            <div class="card-container">
+                <h2>LOGIN</h2>
+                <div class="form-group">
+                    <label for="email">EMAIL ADDRESS</label>
+                    <input type="email" id="email" placeholder="name@domain.com" required>
+                </div>
+                <button class="btn btn-white" onclick="submitLoginModal()">NEXT</button>
+            </div>
+        </div>
+
+        <div id="profileModal" class="modal-overlay">
+            <div class="card-container" style="max-width: 500px;">
+                <h2>USER PROFILE</h2>
+                <div class="form-group">
+                    <label for="userName">NAME</label>
+                    <input type="text" id="userName" placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="userAge">AGE</label>
+                        <span class="slider-value" id="ageVal">25</span>
+                    </div>
+                    <input type="range" id="userAge" min="10" max="90" value="25" oninput="updateSliderText('userAge', 'ageVal')">
+                </div>
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="userWeight">WEIGHT (KG)</label>
+                        <span class="slider-value" id="weightVal">60</span>
+                    </div>
+                    <input type="range" id="userWeight" min="30" max="150" value="60" oninput="updateSliderText('userWeight', 'weightVal')">
+                </div>
+                <div class="form-group">
+                    <label for="userGender">GENDER</label>
+                    <select id="userGender">
+                        <option value="ชาย">MALE</option>
+                        <option value="หญิง">FEMALE</option>
+                    </select>
+                </div>
+                <button class="btn btn-white" onclick="startLoadingSession()">ENTER SYSTEM</button>
+            </div>
+        </div>
+
+        <div id="loadingModal" class="modal-overlay" style="flex-direction: column; background-color: rgba(255, 255, 255, 0.92);">
+            <div class="spinner"></div>
+            <h3 style="color: #6e7f91; font-weight: 500; letter-spacing: 1.5px;">LOADING...</h3>
+        </div>
+
+        <div id="homeScreen">
+            <div class="top-right-menu">
+                <span id="userBadge" class="user-badge-style" style="display: none;">USER: -</span>
+                <button id="topLoginBtn" class="history-trigger-btn" onclick="openModal('loginModal')">LOGIN</button>
+                <button class="history-trigger-btn" onclick="navigateTo('historyScreen')">HISTORY</button>
+            </div>
+            <div class="welcome-full-section">
+                <div class="welcome-text">Welcome to Peak flow</div>
+                <div class="start-btn-container" id="homeActionContainer">
+                    <button class="btn-start-custom" onclick="openModal('loginModal')">LOGIN TO SYSTEM</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="dashboardScreen">
+            <div class="top-right-menu">
+                <button class="history-trigger-btn" onclick="navigateTo('homeScreen')">HOME</button>
+                <button class="history-trigger-btn" onclick="navigateTo('historyScreen')">HISTORY</button>
+            </div>
+            <div class="dashboard-container">
+                <div class="home-main-card" id="monitorCard">
+                    <div class="jarvis-ai-container">
+                        <div class="jarvis-outer-ring" id="jarvisOuter"></div>
+                        <div class="jarvis-mid-ring" id="jarvisMid"></div>
+                        <div class="jarvis-center-core" id="jarvisCore"></div>
+                    </div>
+                    <div class="monitor-label">LIVE MONITOR</div>
+                    <div class="realtime-val" id="liveValue">0.00</div>
+                    <div class="unit-text">L/min</div>
+                    <button class="btn btn-white" id="saveBtn" onclick="saveToHistory()" style="max-width: 240px; display: none; margin: 0 auto 10px auto;">SAVE DATA</button>
+                </div>
+                <div class="connection-section" id="connectBox">
+                    <div class="connection-header">CONNECT TO PEAK FLOW</div>
+                    <div class="form-group">
+                        <label for="espIp">IP ADDRESS (ESP32)</label>
+                        <input type="text" id="espIp" value="192.168.1.50">
+                    </div>
+                    <button class="btn btn-dark" id="connectBtn" onclick="toggleWebSocket()">CONNECT DEVICE</button>
+                    <div class="status-message" id="statusText">STATUS: DISCONNECTED</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="historyScreen">
+            <div class="top-right-menu">
+                <button class="history-trigger-btn" onclick="navigateTo('dashboardScreen')">DASHBOARD</button>
+            </div>
+            <div class="history-container">
+                <div class="history-header">
+                    <h2 style="margin: 0;">PEAK FLOW HISTORY</h2>
+                    <button class="history-trigger-btn" onclick="navigateTo('homeScreen')">RETURN HOME</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>DATE - TIME</th>
+                                <th>USER</th>
+                                <th>PROFILE</th>
+                                <th>VALUE (L/min)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <tr id="noDataRow"><td colspan="4" style="color: #6e7f91; padding: 40px; font-size: 14px;">NO RECORDED DATA</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ------------------ 🌊 [JAVASCRIPT] CRYSTAL CLEAR WATER + SEAFOAM TOP ENGINE ------------------
+    const canvas = document.getElementById('waveCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let increment = 0;
+    
+    // โครงสร้างเม็ดทรายละเอียดสีนุ่มนวล
+    const sandGrains = [];
+    for (let i = 0; i < 400; i++) {
+        sandGrains.push({
+            x: Math.random(), y: Math.random() * 0.48, alpha: 0.15 + Math.random() * 0.25, size: 1 + Math.random() * 1.5
+        });
+    }
+
+    // ตัวปูลมเดินริมหาด
+    const crabSquad = [
+        { x: window.innerWidth * 0.25, y: window.innerHeight * 0.25, vx: 0, vy: 0, stateTime: 0, isWaiting: false, size: 5, legCycle: 0 },
+        { x: window.innerWidth * 0.70, y: window.innerHeight * 0.22, vx: 0, vy: 0, stateTime: 0, isWaiting: false, size: 4.5, legCycle: 2 }
+    ];
+
+    // ฝูงปลาใสแจ๋วใต้คลื่น
+    const fishSquad = [];
+    for(let i=0; i<6; i++) {
+        fishSquad.push({
+            x: Math.random() * window.innerWidth,
+            offsetY: 60 + Math.random() * (window.innerHeight * 0.42),
+            speed: 0.35 + Math.random() * 0.6,
+            size: 10 + Math.random() * 5,
+            swimCycle: Math.random() * 100
+        });
+    }
+
+    // กลุ่มปะการังและหอย
+    const deepSeaItems = [
+        { x: 0.20, y: 0.82, type: 'shell', size: 12, angle: 0.4, color: '#fcf0e3', stroke: '#cca288' },
+        { x: 0.50, y: 0.87, type: 'coral', size: 18, angle: -0.2, color: '#ff6b6b' },
+        { x: 0.82, y: 0.84, type: 'shell', size: 14, angle: 0.7, color: '#fcf0e3', stroke: '#cca288' },
+        { x: 0.12, y: 0.90, type: 'coral', size: 15, angle: 0.1, color: '#ff8a8a' },
+        { x: 0.88, y: 0.89, type: 'shell', size: 11, angle: -0.5, color: '#fcf0e3', stroke: '#cca288' }
+    ];
+
+    // ปลาหมึกจิ๋วเดินดุ๊กดิ๊ก
+    const deepSeaOctopus = {
+        x: window.innerWidth * 0.45, y: window.innerHeight * 0.84, 
+        baseY: window.innerHeight * 0.84,
+        size: 13, swimCycle: 0, speed: 0.15,
+        targetX: window.innerWidth * 0.45, stateTime: 0
+    };
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawDeepSeaItem(ctx, item, pixelX, pixelY) {
+        ctx.save();
+        ctx.translate(pixelX, pixelY);
+        ctx.rotate(item.angle);
+        if (item.type === 'shell') {
+            ctx.fillStyle = item.color; ctx.strokeStyle = item.stroke; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(0, item.size);
+            ctx.quadraticCurveTo(-item.size, -item.size/2, 0, -item.size);
+            ctx.quadraticCurveTo(item.size, -item.size/2, 0, item.size);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else {
+            ctx.strokeStyle = item.color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(0, item.size); ctx.lineTo(0, 0);
+            ctx.lineTo(-item.size/2, -item.size/2); ctx.moveTo(0, 0); ctx.lineTo(item.size/2, -item.size/3); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function drawHighFidelityCoconutTree(ctx, time, startX, baseHeight, scale, angleOffset) {
+        ctx.save();
+        ctx.translate(startX, baseHeight);
+        
+        const wind = Math.sin(time * 0.012 + angleOffset) * 3 * scale;
+        
+        ctx.strokeStyle = '#926d4e';
+        ctx.lineWidth = 9 * scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-15 * scale, -50 * scale, -25 * scale + wind, -145 * scale);
+        ctx.stroke();
+
+        ctx.translate(-25 * scale + wind, -145 * scale);
+
+        ctx.fillStyle = '#557a46';
+        ctx.beginPath(); ctx.arc(-4 * scale, 2 * scale, 5.5 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(4 * scale, 5 * scale, 5 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(1 * scale, -3 * scale, 4.5 * scale, 0, Math.PI * 2); ctx.fill();
+
+        const totalLeaves = 6;
+        for (let i = 0; i < totalLeaves; i++) {
+            ctx.save();
+            const leafBaseAngle = (i * (Math.PI * 2) / totalLeaves);
+            const leafWindWiggle = Math.sin(time * 0.016 + i) * 0.06;
+            ctx.rotate(leafBaseAngle + leafWindWiggle);
+
+            ctx.strokeStyle = '#2d6a4f';
+            ctx.lineWidth = 2.5 * scale;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            
+            const leafLength = 60 * scale;
+            ctx.quadraticCurveTo(25 * scale, -14 * scale, leafLength, 8 * scale);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#40916c';
+            ctx.lineWidth = 1 * scale;
+            for (let j = 6; j < leafLength; j += 2.5) {
+                const t = j / leafLength;
+                const rX = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * (25 * scale) + t * t * leafLength;
+                const rY = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * (-14 * scale) + t * t * (8 * scale);
+                
+                ctx.beginPath();
+                ctx.moveTo(rX, rY);
+                ctx.lineTo(rX - 3 * scale, rY + (9 + Math.sin(j)*3) * scale);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    function updateAndDrawCrab(ctx, crab) {
+        crab.stateTime--;
+        if (crab.stateTime <= 0) {
+            crab.isWaiting = Math.random() > 0.6;
+            if (crab.isWaiting) {
+                crab.stateTime = 40 + Math.random() * 60; crab.vx = 0; crab.vy = 0;
+            } else {
+                crab.stateTime = 60 + Math.random() * 100;
+                const randomAngle = Math.random() * Math.PI * 2;
+                const slowSpeed = 0.2 + Math.random() * 0.20;
+                crab.vx = Math.cos(randomAngle) * slowSpeed;
+                crab.vy = Math.sin(randomAngle) * slowSpeed;
+            }
+        }
+        if (!crab.isWaiting) {
+            crab.x += crab.vx; crab.y += crab.vy; crab.legCycle += 0.07;
+            if (crab.x < 20) { crab.x = 20; crab.stateTime = 0; }
+            if (crab.x > canvas.width - 20) { crab.x = canvas.width - 20; crab.stateTime = 0; }
+            if (crab.y < 60) { crab.y = 60; crab.stateTime = 0; }
+            if (crab.y > canvas.height * 0.40) { crab.y = canvas.height * 0.40; crab.stateTime = 0; }
+        }
+        ctx.save();
+        ctx.translate(crab.x, crab.y); ctx.fillStyle = '#d95d39';
+        ctx.beginPath();
+        if (ctx.ellipse) ctx.ellipse(0, 0, crab.size, crab.size * 0.75, 0, 0, 2 * Math.PI);
+        else ctx.arc(0, 0, crab.size, 0, Math.PI*2);
+        ctx.fill();
+        ctx.strokeStyle = '#d95d39'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-crab.size*0.5, -crab.size*0.5); ctx.lineTo(-crab.size*1.1, -crab.size*0.9);
+        ctx.moveTo(crab.size*0.5, -crab.size*0.5); ctx.lineTo(crab.size*1.1, -crab.size*0.9);
+        ctx.stroke();
+        const legWiggle = !crab.isWaiting ? Math.sin(crab.legCycle) * 2 : 0;
+        ctx.beginPath();
+        ctx.moveTo(-crab.size, 0); ctx.lineTo(-crab.size - 3, legWiggle);
+        ctx.moveTo(-crab.size, 2); ctx.lineTo(-crab.size - 2, 3 + legWiggle);
+        ctx.moveTo(crab.size, 0); ctx.lineTo(crab.size + 3, -legWiggle);
+        ctx.moveTo(crab.size, 2); ctx.lineTo(crab.size + 2, 3 - legWiggle);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawFishInClearSea(ctx, fish, waterTopY) {
+        fish.x += fish.speed;
+        fish.swimCycle += 0.05;
+        const currentY = waterTopY + fish.offsetY;
+
+        if(fish.x > canvas.width + 30) {
+            fish.x = -30;
+            fish.offsetY = 50 + Math.random() * (canvas.height - waterTopY - 100);
+        }
+
+        ctx.save();
+        ctx.translate(fish.x, currentY);
+        const tailWag = Math.sin(fish.swimCycle) * 3;
+
+        ctx.fillStyle = 'rgba(125, 230, 255, 0.55)'; 
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(-fish.size, 0);
+        ctx.quadraticCurveTo(0, -fish.size/2, fish.size, 0);
+        ctx.quadraticCurveTo(0, fish.size/2, -fish.size, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-fish.size, 0);
+        ctx.lineTo(-fish.size - 4, -fish.size/3 + tailWag);
+        ctx.lineTo(-fish.size - 4, fish.size/3 + tailWag);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function updateAndDrawOctopus(ctx, octopus) {
+        octopus.swimCycle += 0.03;
+        octopus.y = octopus.baseY + Math.sin(octopus.swimCycle * 0.5) * 4;
+
+        octopus.stateTime--;
+        if (octopus.stateTime <= 0) {
+            octopus.targetX = (window.innerWidth * 0.15) + Math.random() * (window.innerWidth * 0.7);
+            octopus.stateTime = 160 + Math.random() * 200;
+        }
+        if (Math.abs(octopus.x - octopus.targetX) > 10) {
+            octopus.x += (octopus.targetX > octopus.x ? 1 : -1) * octopus.speed;
+        }
+
+        ctx.save();
+        ctx.translate(octopus.x, octopus.y);
+        ctx.fillStyle = 'rgba(205, 130, 255, 0.6)'; 
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.arc(0, -octopus.size/2, octopus.size, Math.PI, 0);
+        ctx.quadraticCurveTo(octopus.size*0.8, 0, 0, octopus.size*0.3);
+        ctx.quadraticCurveTo(-octopus.size*0.8, 0, -octopus.size, -octopus.size/2);
+        ctx.fill(); ctx.stroke();
+
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        for(let i=0; i<6; i++) {
+            ctx.beginPath();
+            ctx.moveTo(-octopus.size*0.8 + (i * octopus.size*1.6/5), 0);
+            const tentacleWiggle = Math.sin(octopus.swimCycle + i) * 5;
+            ctx.quadraticCurveTo(
+                -octopus.size*0.8 + (i * octopus.size*1.6/5) + tentacleWiggle/2, octopus.size,
+                -octopus.size*0.8 + (i * octopus.size*1.6/5) + tentacleWiggle, octopus.size*1.5
+            );
+            ctx.stroke();
+        }
+        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(-octopus.size/3, -octopus.size/1.5, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(octopus.size/3, -octopus.size/1.5, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(-octopus.size/3, -octopus.size/1.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(octopus.size/3, -octopus.size/1.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+    }
+
+    function animateEcosystem() {
+        requestAnimationFrame(animateEcosystem);
+        
+        // 1. ถมผืนทราย (โทนสีเดิมละมุนตา)
+        let sandGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        sandGradient.addColorStop(0, '#ebd7be'); sandGradient.addColorStop(0.3, '#dfc49f'); sandGradient.addColorStop(0.6, '#ceae85'); 
+        ctx.fillStyle = sandGradient;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 2. เม็ดทรายระยิบระยับ
+        sandGrains.forEach(grain => {
+            ctx.fillStyle = `rgba(255, 255, 255, ${grain.alpha})`;
+            ctx.fillRect(grain.x * canvas.width, grain.y * canvas.height, grain.size, grain.size);
+            ctx.fillStyle = `rgba(139, 90, 43, ${grain.alpha * 0.4})`;
+            ctx.fillRect((1 - grain.x) * canvas.width, grain.y * canvas.height, grain.size * 0.8, grain.size * 0.8);
+        });
+
+        // 3. เรนเดอร์สิ่งมีชีวิต/วัตถุใต้พื้นทรายลึกก่อนโดนน้ำคลุมทับ เพื่อให้มองทะลุเห็นข้างใน
+        deepSeaItems.forEach(item => {
+            drawDeepSeaItem(ctx, item, item.x * canvas.width, item.y * canvas.height);
+        });
+        updateAndDrawOctopus(ctx, deepSeaOctopus);
+
+        // 4. คำนวณแกนน้ำซัดฝั่งหลัก
+        const tideShift = Math.sin(increment * 0.0015) * (canvas.height * 0.04);
+        const currentWaterBaseline = (canvas.height * 0.48) + tideShift;
+
+        // วาดปลาใต้ทะเล
+        fishSquad.forEach(fish => { drawFishInClearSea(ctx, fish, currentWaterBaseline); });
+
+        // 5. 🎨 คืนชีพเลเยอร์น้ำทะเล "สีฟ้าใสกระจกผสมเขียวมรกต" (ฉบับรอบก่อนหน้าเป๊ะๆ)
+        // วาดเรียงลำดับจาก คลื่นหลัง (Deep) -> คลื่นหน้าสุด (Shore)
+        const waveConfigs = [
+            { baselineShift: 0, amplitude: 14, frequency: 0.0015, speed: 0.002, color1: 'rgba(0, 140, 200, 0.22)', color2: 'rgba(0, 80, 150, 0.45)' },   
+            { baselineShift: 12, amplitude: 10, frequency: 0.0022, speed: -0.0015, color1: 'rgba(0, 185, 225, 0.25)', color2: 'rgba(0, 110, 175, 0.40)' },  
+            { baselineShift: 22, amplitude: 7, frequency: 0.0032, speed: 0.0025, color1: 'rgba(70, 230, 240, 0.30)', color2: 'rgba(0, 150, 190, 0.35)' }  
+        ];
+
+        let topWavePoints = []; // เก็บพิกัดยอดคลื่นหน้าสุดเพื่อเอาไปวาดฟองคลื่นด้านบน
+
+        waveConfigs.forEach((wave, idx) => {
+            ctx.beginPath();
+            let waterGrad = ctx.createLinearGradient(0, currentWaterBaseline + wave.baselineShift, 0, canvas.height);
+            waterGrad.addColorStop(0, wave.color1);
+            waterGrad.addColorStop(0.4, wave.color2);
+            waterGrad.addColorStop(1, 'rgba(0, 60, 120, 0.6)');
+            ctx.fillStyle = waterGrad;
+
+            for (let x = 0; x < canvas.width; x++) {
+                const y = currentWaterBaseline + wave.baselineShift + 
+                          Math.sin(x * wave.frequency + (increment * wave.speed)) * wave.amplitude +
+                          Math.cos(x * 0.0008 + (increment * 0.001)) * 4;
+
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+
+                // ถ้าเป็นคลื่นเลเยอร์หน้าสุด ให้เก็บพิกัดเอาไว้ใช้สร้างฟองคลื่น
+                if (idx === waveConfigs.length - 1) {
+                    topWavePoints.push({x: x, y: y});
+                }
+            }
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+        });
+
+        // 6. 🫧 [TOP LAYER SEAFOAM] วาดระบบฟองคลื่นทับเหนือน้ำทะเล (เห็นชัดแน่นอนแล้วครับ!)
+        if (topWavePoints.length > 0) {
+            // ชั้นที่ 1: วาดปูเนื้อโฟมสีขาวนุ่มกึ่งโปร่งแสงตามแนวขอบคลื่น
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'; // ดันความเข้มขึ้นเพื่อให้เห็นชัดเจน
+            topWavePoints.forEach((pt, x) => {
+                // ขยับเยื้องฟองคลื่นขึ้นไปหาชายหาด (ลบ 3-6px) พร้อมทำให้ขอบย้วยธรรมชาติด้วย Math.sin ความถี่สูง
+                const foamY = pt.y - 4 + Math.sin(x * 0.08 + increment * 0.1) * 3;
+                if (x === 0) ctx.moveTo(pt.x, foamY);
+                else ctx.lineTo(pt.x, foamY);
+            });
+            // ลากเส้นใต้คลื่นปิดล้อมเป็นเนื้อฟองหนา 8 พิกเซล
+            for (let x = topWavePoints.length - 1; x >= 0; x--) {
+                ctx.lineTo(topWavePoints[x].x, topWavePoints[x].y + 4);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // ชั้นที่ 2: แต้มจุดสเปรย์ฟองคลื่นแตกตัว (Bubbles Spray Effect) บริเวณขอบน้ำซัดชายหาด
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (let x = 0; x < canvas.width; x += 15) {
+                const targetPoint = topWavePoints[x];
+                if (targetPoint) {
+                    // สุ่มสร้างเม็ดฟองกระจายรอบๆ ชายฝั่งเพื่อความสมจริง
+                    const noiseY = Math.sin(x * 0.05 + increment * 0.05) * 4;
+                    ctx.beginPath();
+                    ctx.arc(targetPoint.x, targetPoint.y - 3 + noiseY, 1.5 + Math.random() * 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // 7. วาดต้นมะพร้าวคู่ High-Fidelity แยกสองฝั่งทับเหนือน้ำและฟองคลื่น
+        drawHighFidelityCoconutTree(ctx, increment, 65, window.innerHeight * 0.35, 1.0, 0); 
+        drawHighFidelityCoconutTree(ctx, increment, window.innerWidth - 85, window.innerHeight * 0.33, 0.75, 3.0); 
+
+        // ประมวลผลปูลมเดินริมหาด
+        crabSquad.forEach(crab => { updateAndDrawCrab(ctx, crab); });
+
+        increment += 1;
+    }
+    animateEcosystem();
+
+
+    // ------------------ ⚙️ [SYSTEM LOGIC] APP ENGINE ------------------
+    let userData = { email: '', name: '', age: '25', weight: '60', gender: '' };
+    let webSocket = null;
+    let isConnected = false;
+    let maxValThisTurn = 0;
+    let isLoggedIn = false;
+
+    function openModal(modalId) {
+        closeAllModals(); 
+        const targetModal = document.getElementById(modalId);
+        targetModal.style.display = 'flex';
+        setTimeout(() => { targetModal.classList.add('active'); }, 10);
+    }
+
+    function closeAllModals() {
+        const modals = ['loginModal', 'profileModal', 'loadingModal'];
+        modals.forEach(id => {
+            const modal = document.getElementById(id);
+            modal.classList.remove('active');
+            setTimeout(() => { if(!modal.classList.contains('active')) modal.style.display = 'none'; }, 400); 
+        });
+    }
+
+    function navigateTo(screenId) {
+        if ((screenId === 'dashboardScreen') && !isLoggedIn) { openModal('loginModal'); return; }
+        const screens = ['homeScreen', 'dashboardScreen', 'historyScreen'];
+        screens.forEach(id => document.getElementById(id).style.display = 'none');
+        const targetScreen = document.getElementById(screenId);
+        targetScreen.style.display = 'block';
+        if (screenId === 'dashboardScreen' || screenId === 'historyScreen') {
+            setTimeout(() => { targetScreen.classList.add('fade-in-page'); }, 20);
+        }
+    }
+
+    function updateSliderText(sliderId, displayId) {
+        const slider = document.getElementById(sliderId);
+        document.getElementById(displayId).innerText = slider.value;
+    }
+
+    function submitLoginModal() {
+        const emailInput = document.getElementById('email').value.trim();
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailInput || !emailPattern.test(emailInput)) { alert("กรุณากรอกอีเมลให้ถูกต้องครับ"); return; }
+        userData.email = emailInput;
+        openModal('profileModal');
+    }
+
+    function startLoadingSession() {
+        userData.name = document.getElementById('userName').value.trim() || "N/A";
+        userData.age = document.getElementById('userAge').value;
+        userData.weight = document.getElementById('userWeight').value;
+        userData.gender = document.getElementById('userGender').value;
+        openModal('loadingModal');
+
+        setTimeout(function() {
+            closeAllModals();
+            isLoggedIn = true; 
+            document.getElementById('topLoginBtn').style.display = 'none'; 
+            const userBadge = document.getElementById('userBadge');
+            userBadge.innerText = `USER: ${userData.name.toUpperCase()}`;
+            userBadge.style.display = 'block'; 
+            document.getElementById('homeActionContainer').innerHTML = `
+                <button class="btn-start-custom" onclick="navigateTo('dashboardScreen')">Let's start</button>
+            `;
+            navigateTo('homeScreen');
+        }, 3000);
+    }
+
+    function toggleWebSocket() {
+        const espIp = document.getElementById('espIp').value.trim();
+        const connectBtn = document.getElementById('connectBtn');
+        const statusText = document.getElementById('statusText');
+
+        if (!espIp) { alert("กรุณาระบุ IP Address ครับ"); return; }
+        if (isConnected) { if (webSocket) webSocket.close(); return; }
+
+        connectBtn.innerText = "CONNECTING...";
+        connectBtn.disabled = true;
+        webSocket = new WebSocket(`ws://${espIp}:81/`);
+
+        webSocket.onopen = function() {
+            isConnected = true;
+            connectBtn.innerText = "DISCONNECT DEVICE";
+            connectBtn.style.backgroundColor = "#ff4d4d";
+            connectBtn.style.color = "#ffffff";
+            connectBtn.disabled = false;
+            statusText.innerText = "STATUS: CONNECTED";
+            statusText.style.color = "#0088cc";
+            document.getElementById('saveBtn').style.display = 'block';
+            maxValThisTurn = 0;
+        };
+
+        webSocket.onmessage = function(event) {
+            const incomingValue = parseFloat(event.data);
+            if (!isNaN(incomingValue)) {
+                document.getElementById('liveValue').innerText = incomingValue.toFixed(2);
+                if (incomingValue > maxValThisTurn) maxValThisTurn = incomingValue;
+            }
+        };
+
+        webSocket.onclose = function() {
+            isConnected = false;
+            connectBtn.innerText = "CONNECT DEVICE";
+            connectBtn.style.backgroundColor = "rgba(255, 255, 255, 0.7)";
+            connectBtn.style.color = "#2b3a4a";
+            connectBtn.disabled = false;
+            statusText.innerText = "STATUS: DISCONNECTED";
+            statusText.style.color = "#6e7f91";
+            document.getElementById('saveBtn').style.display = 'none';
+        };
+
+        webSocket.onerror = function() { alert("การเชื่อมต่อล้มเหลว ตรวจสอบ Wi-Fi หรือ IP Address"); webSocket.close(); };
+    }
+
+    function saveToHistory() {
+        const liveValue = document.getElementById('liveValue').innerText;
+        const valueToSave = maxValThisTurn > 0 ? maxValThisTurn.toFixed(2) : liveValue;
+        if (parseFloat(valueToSave) <= 0) { alert("ไม่มีค่าข้อมูลที่เป่าได้เพื่อบันทึก"); return; }
+
+        const tableBody = document.getElementById('historyTableBody');
+        const noDataRow = document.getElementById('noDataRow');
+        if (noDataRow) noDataRow.remove();
+
+        const now = new Date();
+        const timeStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+        const newRow = document.createElement('tr');
+        newRow.innerHTML = `
+            <td>${timeStr}</td>
+            <td><strong>${userData.name.toUpperCase()}</strong><br><small style="color:#6e7f91">${userData.email}</small></td>
+            <td>${userData.gender} / ${userData.age} YRS / ${userData.weight} KG</td>
+            <td style="font-weight:600; font-size:15px; color:#0088cc;">${valueToSave}</td>
+        `;
+        tableBody.insertBefore(newRow, tableBody.firstChild);
+        alert("บันทึกค่าลงประวัติเรียบร้อย!");
+    }
+</script>
+</body>
+</html>
